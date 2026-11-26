@@ -149,7 +149,7 @@ const CFG = { url:"https://kqpdledhaghuzuwjkvrf.supabase.co", chave:"sb_publisha
    Nao leva dado de cliente, senha nem o que foi digitado: so a mensagem do
    erro, a tela e a versao. Se a auditoria falhar, o app segue igual.
    Usa chaves proprias no aparelho (lid_aud_...), que nao sao as do app. */
-const VERSAO_LID = "2026-11-17a";
+const VERSAO_LID = "2026-11-26a";
 const AUD_CFG={ app:"lider", prefixo:"lid_aud_", versao:()=>VERSAO_LID,
   url:()=>CFG.url, chave:()=>CFG.chave, token:()=>TOKEN, fila:()=>0, tela:()=>"" };
 const AUD={fila:[],enviando:false,ultimo:0,parada:0};
@@ -313,10 +313,27 @@ async function api(caminho, opc={}, comToken=true, tentou=false){
     catch(e){ sair(); throw new Error("Sua sessão terminou. Entre de novo."); }
   }
   if(!r.ok){ const m=(j&&(j.message||j.error_description||j.msg||j.error))||("Erro "+r.status);
-    audServidor(caminho,r.status,m); throw new Error(m); }
+    /* 26/11: a primeira tentativa de uma consulta da tela inicial que estoura o tempo nao vira erro
+       na auditoria, porque ela e repetida sozinha (rpcVez); se a repeticao falhar, ai sim registra */
+    if(!(opc._calado&&estourouTempo(m))) audServidor(caminho,r.status,m);
+    throw new Error(m); }
   return j;
 }
 const rpc=(fn,args)=>api("/rest/v1/rpc/"+fn,{method:"POST",body:JSON.stringify(args||{})});
+/* 26/11 (itens 38 e 39 do backlog): a tela inicial pedia 11 consultas pesadas de uma vez. Na primeira
+   abertura do dia o banco ainda esta frio, todas ficavam lentas juntas e as mais demoradas passavam
+   do limite de 8 segundos ("statement timeout"). Agora saem no maximo 4 por vez, e a que estourar o
+   tempo e repetida uma vez, sozinha, depois de 1,5 segundo. */
+const estourouTempo=m=>/statement timeout|canceling statement/i.test(String(m||""));
+const VEZ={max:4, ativos:0, espera:[]};
+function naVez(fn){ return new Promise((ok,nok)=>{
+  const roda=()=>{ VEZ.ativos++;
+    Promise.resolve().then(fn).then(ok,nok).then(()=>{ VEZ.ativos--; const p=VEZ.espera.shift(); if(p) p(); }); };
+  if(VEZ.ativos<VEZ.max) roda(); else VEZ.espera.push(roda); }); }
+const rpcVez=(fn,args)=>naVez(()=>
+  api("/rest/v1/rpc/"+fn,{method:"POST",body:JSON.stringify(args||{}),_calado:true})
+   .catch(e=>{ if(!estourouTempo(e&&e.message)) throw e;
+     return new Promise(r=>setTimeout(r,1500)).then(()=>rpc(fn,args)); }));
 function traduz(m){ const s=String(m||"").toLowerCase();
   if(s.includes("invalid login")||s.includes("credentials")) return "Telefone ou senha não conferem.";
   if(s.includes("already registered")) return "Este telefone já tem senha. Confira a senha.";
@@ -405,16 +422,17 @@ function pintaTitulo(){
 }
 async function carregar(){
   ERRO=null;
-  const pedidos=[rpc("alertas_da_equipe",{p_dias:DIAS}), rpc("demandas_da_equipe",{p_dias:30}), rpc("cumprimento_da_equipe",{p_dias:DIAS}),
-                 rpc("estoque_da_equipe",{p_dias:DIAS}), rpc("entregas_da_equipe",{p_dias:DIAS})];
-  pedidos.push(rpc("desempenho_da_equipe",{p_dias:DIAS}));
-  if(MODO==="lider") pedidos.push(rpc("equipe_no_dia",{p_data:hoje()}));  /* tambem em "ver como lider" */
+  /* 26/11: rpcVez = no maximo 4 consultas por vez, e repete sozinha a que estourar o tempo */
+  const pedidos=[rpcVez("alertas_da_equipe",{p_dias:DIAS}), rpcVez("demandas_da_equipe",{p_dias:30}), rpcVez("cumprimento_da_equipe",{p_dias:DIAS}),
+                 rpcVez("estoque_da_equipe",{p_dias:DIAS}), rpcVez("entregas_da_equipe",{p_dias:DIAS})];
+  pedidos.push(rpcVez("desempenho_da_equipe",{p_dias:DIAS}));
+  if(MODO==="lider") pedidos.push(rpcVez("equipe_no_dia",{p_data:hoje()}));  /* tambem em "ver como lider" */
   /* as demandas do gerente para o proprio lider */
-  const iParaMim = EU.perfil==="lider" ? pedidos.push(rpc("demandas_para_mim"))-1 : -1;
-  const iCamp = pedidos.push(rpc("campanhas_da_equipe",{p_dias:60}))-1;
-  const iEquip = pedidos.push(rpc("painel_equipamentos",{p_dias:DIAS}))-1;
+  const iParaMim = EU.perfil==="lider" ? pedidos.push(rpcVez("demandas_para_mim"))-1 : -1;
+  const iCamp = pedidos.push(rpcVez("campanhas_da_equipe",{p_dias:60}))-1;
+  const iEquip = pedidos.push(rpcVez("painel_equipamentos",{p_dias:DIAS}))-1;
   /* 17/11: preco de venda na loja dos lotes perto de vencer (arquivo m01). Sem a funcao no banco, fica como antes. */
-  const iPrecos = pedidos.push(rpc("vencimentos_precos").catch(()=>null))-1;
+  const iPrecos = pedidos.push(rpcVez("vencimentos_precos").catch(()=>null))-1;
   const r=await Promise.allSettled(pedidos);
   const v=i=>r[i]&&r[i].status==="fulfilled"?r[i].value:null;
   D={alertas:v(0), demandas:v(1), cumprimento:v(2), estoque:v(3), entregas:v(4), desempenho:v(5), equipe:MODO==="lider"?v(6):null, paraMim:iParaMim>=0?v(iParaMim):null, campanhas:v(iCamp), equip:v(iEquip), vprecos:v(iPrecos)};
