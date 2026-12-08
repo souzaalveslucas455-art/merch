@@ -93,7 +93,8 @@ main{max-width:1120px;margin:0 auto;padding:16px 18px 40px}
 .loj.ok{border-color:var(--verde)} .loj.and{border-color:var(--amb)} .loj.nao{border-color:var(--ink3)}
 
 /* demandas */
-.dem{padding:13px 16px;border-bottom:1px solid var(--linha)}
+/* 08/12 (item 76): texto comprido sem espaco (letras batidas sem querer no celular) quebra dentro do cartao */
+.dem{padding:13px 16px;border-bottom:1px solid var(--linha);overflow-wrap:anywhere;word-break:break-word}
 .dem:last-child{border-bottom:none}
 .dem .txt{white-space:pre-line;margin:6px 0}
 .dem textarea{width:100%;border:1px solid #D1D5DB;border-radius:10px;padding:9px 11px;margin-top:8px;min-height:62px}
@@ -149,7 +150,7 @@ const CFG = { url:"https://kqpdledhaghuzuwjkvrf.supabase.co", chave:"sb_publisha
    Nao leva dado de cliente, senha nem o que foi digitado: so a mensagem do
    erro, a tela e a versao. Se a auditoria falhar, o app segue igual.
    Usa chaves proprias no aparelho (lid_aud_...), que nao sao as do app. */
-const VERSAO_LID = "2026-11-26a";
+const VERSAO_LID = "2026-12-08a";
 const AUD_CFG={ app:"lider", prefixo:"lid_aud_", versao:()=>VERSAO_LID,
   url:()=>CFG.url, chave:()=>CFG.chave, token:()=>TOKEN, fila:()=>0, tela:()=>"" };
 const AUD={fila:[],enviando:false,ultimo:0,parada:0};

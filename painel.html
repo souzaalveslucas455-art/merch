@@ -854,12 +854,12 @@ function modDem(){
     EXPORTA={nome:"demandas-dos-repositores", cab:["De","Lider","Loja","Texto","Criada em","Resposta","Resolvida"], linhas:rec.map(x=>[x.de,x.lider,x.loja,x.texto,quando(x.criado_em),x.resposta,x.resolvida_em?"sim":"nao"])};
     corpo=tabela("<th>De</th><th>Loja</th><th>Demanda</th><th>Situação</th><th style='min-width:260px'>Resposta</th>",
       rec.map((x,i)=>`<tr><td><b>${esc(curto(x.de))}</b><span class="sub">líder ${esc(curto(x.lider))}</span></td><td>${esc(x.loja||"—")}</td>
-        <td style="max-width:380px">${x.contexto&&x.contexto.assunto?`<span class="tag t-azul">${esc(x.contexto.assunto)}</span> ${x.contexto.motivo?`<span class="tag t-amb">${esc(x.contexto.motivo)}</span>`:""}
+        <td style="max-width:380px;overflow-wrap:anywhere;word-break:break-word">${x.contexto&&x.contexto.assunto?`<span class="tag t-azul">${esc(x.contexto.assunto)}</span> ${x.contexto.motivo?`<span class="tag t-amb">${esc(x.contexto.motivo)}</span>`:""}
             ${x.contexto.item_texto?`<div style="font-weight:600;margin-top:4px">${esc(x.contexto.item_texto)}</div>`:""}${x.contexto.obs?`<div style="white-space:pre-line;margin-top:3px">${esc(x.contexto.obs)}</div>`:""}`
           :`<div style="white-space:pre-line">${livre(x.texto,6)}</div>`}
           ${x.foto_url?`<button class="bt" style="margin-top:6px;padding:4px 10px" onclick="verFoto('${esc(x.foto_url)}')">Ver foto</button>`:""}<span class="sub">${quando(x.criado_em)}</span></td>
         <td><span class="tag ${x.resolvida_em?"t-verde":x.resposta?"t-azul":"t-verm"}">${x.resolvida_em?"Resolvida":x.resposta?"Respondida":`Aberta há ${x.dias} d`}</span></td>
-        <td>${x.resposta?`<b>${esc(curto(x.respondido_por))}:</b> ${esc(x.resposta)}`:""}${!x.resolvida_em?`<textarea id="rt${i}" rows="2" style="width:100%;margin-top:6px;border:1px solid #D1D5DB;border-radius:8px;padding:6px 8px" placeholder="Responder"></textarea>
+        <td style="overflow-wrap:anywhere;word-break:break-word">${x.resposta?`<b>${esc(curto(x.respondido_por))}:</b> ${esc(x.resposta)}`:""}${!x.resolvida_em?`<textarea id="rt${i}" rows="2" style="width:100%;margin-top:6px;border:1px solid #D1D5DB;border-radius:8px;padding:6px 8px" placeholder="Responder"></textarea>
           <div style="display:flex;gap:6px;margin-top:6px"><button class="bt" data-resp="${i}" data-res="0">Responder</button><button class="bt verm" data-resp="${i}" data-res="1">Resolver</button></div>`:""}</td></tr>`),
       "Nenhuma demanda dos repositores nos últimos 30 dias.");
   } else {
